@@ -325,6 +325,25 @@ jobs:
           cp out/Module.symvers $HOME/work/Module.symvers
           ls -la $HOME/work
 
+      - name: Upload kernel to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROUPS_IN: ${{ github.event.inputs.groups }}
+          PRERELEASE: ${{ github.event.inputs.prerelease }}
+        run: |
+          set -x
+          if ! gh release view "$OUT_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$PRERELEASE" = false ]; then
+              gh release create "$OUT_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+                --title "$OUT_TAG" --notes "Kernel 4.14.199 built from branch ${{ github.ref_name }}, groups: ${GROUPS_IN}. Adds the exfat filesystem type (sdfat only answers to \"sdfat\") and, with the fs group, more filesystems. Assets: AP_BOOT_WDT_A03G.tar (boot.img, flash with Odin AP), a03-wifi.tar.gz, Image, kernel.config, modules.tar.gz. The recovery and userdata artifacts are unchanged: take them from v1.0."
+            else
+              gh release create "$OUT_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+                --title "$OUT_TAG (pre-release)" --notes "Test build from branch ${{ github.ref_name }}, groups: ${GROUPS_IN}. Not tested on a phone yet."
+            fi
+          fi
+          gh release upload "$OUT_TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            $HOME/work/Image $HOME/work/kernel.config $HOME/work/Module.symvers $HOME/work/crc-report.txt $HOME/work/modules.tar.gz
+
       - name: Start the dependent builds (boot image and Wi-Fi package)
         if: github.event.inputs.chain == 'true'
         env:
